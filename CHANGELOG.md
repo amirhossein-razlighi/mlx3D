@@ -58,6 +58,48 @@
 - `examples/predict_geometry.py`: photos → depth maps, fused `points.ply`,
   and a fly-through video; plus the "Photos → Depth & Cameras" tutorial.
 
+### Added
+
+- Foreground masks for Gaussian training (#28): `load_colmap(masks_dir=...,
+  masks_from_alpha=...)` loads COLMAP-layout masks (`<name>.png` or
+  `<stem>.png`; grayscale / RGB / RGBA) or the images' own alpha into a
+  `MaskCollection` aligned with every cache mode and downscale, failing early
+  on missing, empty or mis-sized masks. `GaussianTrainer.step(..., mask=)`
+  supports `alpha_mode="masked"` (coverage-normalized L1 + mask-aware SSIM;
+  background pixels get no loss or gradient; 2DGS geometry losses restricted
+  to the mask) and `"transparent"` (mask = target opacity: alpha supervision,
+  target composited over an optionally random background).
+- Mask-aware metrics `masked_l1`, `masked_psnr`, `masked_ssim` and a per-pixel
+  `ssim_map`; `mlx3d-eval --masks / --masks-from-alpha / --alpha-mode` reports
+  the matching metrics plus coverage, alpha MAE and foreground IoU.
+- Per-view appearance compensation (`TrainerConfig.appearance`): a learnable
+  affine color transform per image absorbs exposure / white-balance changes.
+- Geometry priors: `TrainerConfig.lambda_depth_prior` (scale/shift-invariant
+  Pearson depth correlation) and `lambda_normal_prior` (normals of rendered vs
+  prior depth) with `step(..., depth_prior=)`.
+- `mlx3d-capture --masks / --masks-from-alpha / --alpha-mode / --mask-sfm /
+  --appearance / --depth-prior`. The DA3 pose stage now saves per-frame depth
+  maps (`<out>/depth/`) for the priors; `--mask-sfm` opts into masked feature
+  extraction for COLMAP and the built-in SfM.
+- "Training on Real Captures" tutorial.
+- `mlx3d.models.DepthAnything3`: an MLX port of the Depth Anything 3
+  feed-forward geometry model. From any number of views of a static scene,
+  one forward pass predicts per-view depth, confidence, intrinsics and
+  world-to-camera poses (`GeometryPrediction`, with `cameras()`,
+  `world_points()`, `point_cloud()` and `to_pointclouds()` helpers). Loads the
+  official checkpoints (`da3-small` / `da3-base`, Apache-2.0; `da3-large`,
+  CC BY-NC) through an exhaustive, strict weight conversion; backbone in
+  float32 or half precision, and matches the official PyTorch implementation
+  to ~1e-6 relative error on every output. Sequences longer than
+  `max_views` run in anchored chunks aligned by a similarity fit on shared anchor cameras.
+  Weight downloads need the new optional `[models]` extra (`huggingface_hub`).
+- `mlx3d-capture --poses da3 [--pose-model da3-small]`: feed-forward camera
+  poses and a dense fused point cloud as the capture pipeline's pose stage
+  (`mlx3d.capture.run_feedforward_poses`), with joint pose refinement on by
+  default.
+- `examples/predict_geometry.py`: photos → depth maps, fused `points.ply`,
+  and a fly-through video; plus the "Photos → Depth & Cameras" tutorial.
+
 ### Changed
 
 - Python 3.11 or newer is required (3.10 reached end of life in October 2026,
